@@ -9,7 +9,6 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
-import MetaUtils (todo, todoImpl)
 
 
 -- 1.1. Начальник начальника.
@@ -39,7 +38,13 @@ hasAuth = Set.member
 type UserDb = Map UserId User
 
 bossBoss :: Auth -> UserDb -> UserId -> Maybe User
-bossBoss = todo "bossBoss"
+bossBoss auth db uid = do
+  guard $ hasAuth uid auth
+  user <- Map.lookup uid db
+  bossId <- userBoss user
+  boss <- Map.lookup bossId db
+  bossBossId <- userBoss boss
+  Map.lookup bossBossId db
 
 
 -- 1.2. Монада Point.
@@ -60,11 +65,19 @@ bossBoss = todo "bossBoss"
 data Point a = Point a a
   deriving (Show, Eq)
 
-todoImpl ''Functor ''Point
+instance Functor Point where
+  fmap f (Point x y) = Point (f x) (f y)
 
-todoImpl ''Applicative ''Point
+instance Applicative Point where
+  pure x = Point x x
 
-todoImpl ''Monad ''Point
+  Point f g <*> Point x y = Point (f x) (g y)
+
+instance Monad Point where
+  Point x y >>= f =
+    let Point x' _ = f x
+        Point _ y' = f y
+    in Point x' y'
 
 
 -- 1.3. Выразите (>>=) через join и (<$>), а join — через (>>=).
@@ -74,13 +87,13 @@ todoImpl ''Monad ''Point
 -- Но двойное буррито — это буррито.
 
 bind :: Monad m => m a -> (a -> m b) -> m b
-bind = todo "bind"
+bind m f = join (f <$> m)
 
 -- Обратно: возьмём двойное буррито Z. Его начинка — уже обычное буррито Z.
 -- Как доготовить такую начинку до обычного буррито Z?
 
 join' :: Monad m => m (m a) -> m a
-join' = todo "join'"
+join' m = m >>= id
 
 
 -- 1.4. Используя монаду списка, напишите функцию, которая каждое чётное число
@@ -88,4 +101,4 @@ join' = todo "join'"
 -- dubEven [3, 0, -2, 5] == [3, 0, 0, -2, -2, 5]
 
 dubEven :: [Int] -> [Int]
-dubEven = todo "dubEven"
+dubEven xs = xs >>= \x -> if even x then [x, x] else [x]
